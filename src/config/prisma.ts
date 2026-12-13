@@ -24,36 +24,40 @@ const prisma = basePrisma.$extends({
       /**
        * timerLog 모델의 update 작업 시 사이드 이펙트 처리
        * 타이머가 종료되어 기록이 저장될 때, 해당 사용자의 총 공부 시간을 자동 갱신
+       *
+       * - durationSec이 없는 갱신은 원래 쿼리만 그대로 실행한다
+       * - 로그 갱신과 totalTime 증가는 한 트랜잭션으로 묶어, 한쪽만 반영되지 않게 한다
        */
       async update({ args, query }) {
-        // 1. 업데이트 데이터에 durationSec이 존재할 경우 실행
-        if (
-          args.data.durationSec &&
-          typeof args.data.durationSec === 'number'
-        ) {
-          const { durationSec } = args.data;
+        const { durationSec } = args.data;
 
-          // 2. 현재 업데이트될 로그의 사용자 조회
-          const log = await basePrisma.timerLog.findUnique({
-            where: args.where,
+        // 1. 총 공부 시간에 더할 값이 없으면 원래 요청된 쿼리만 실행
+        if (typeof durationSec !== 'number' || durationSec === 0) {
+          return query(args);
+        }
+
+        // 2. 로그 갱신 → 해당 사용자의 totalTime 증가를 한 트랜잭션으로 처리
+        //    (로그 갱신이 실패하면 예외로 롤백되어 totalTime도 늘어나지 않는다)
+        return basePrisma.$transaction(async (tx) => {
+          const updated = await tx.timerLog.update(args);
+
+          const log = await tx.timerLog.findUniqueOrThrow({
+            where: { id: updated.id },
             select: { userId: true },
           });
 
-          if (log?.userId) {
-            // 3. User 모델의 totalTime 필드를 DB 수준에서 증가시킴
-            await basePrisma.user.update({
-              where: { id: log.userId },
-              data: {
-                totalTime: {
-                  increment: durationSec,
-                },
+          // 3. User 모델의 totalTime 필드를 DB 수준에서 증가시킴
+          await tx.user.update({
+            where: { id: log.userId },
+            data: {
+              totalTime: {
+                increment: durationSec,
               },
-            });
-          }
+            },
+          });
 
-          // 4. 원래 요청된 업데이트 쿼리 실행
-          return query(args);
-        }
+          return updated;
+        });
       },
     },
   },
