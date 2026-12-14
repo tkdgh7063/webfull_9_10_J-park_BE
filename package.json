@@ -21,6 +21,7 @@
     "prepare": "husky",
     "test": "jest tests/integration",
     "test:watch": "jest --watch",
+    "test:unit": "jest tests/unit",
     "test:all": "jest",
     "test:perf": "jest tests/performance --runInBand"
   },
