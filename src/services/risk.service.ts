@@ -1,12 +1,18 @@
 import prisma from '../config/prisma';
-import { calculateDaysRemaining } from '../utils/goal.util';
+import { calculateDaysRemaining, toStartOfDay } from '../utils/goal.util';
 import { calculateRisk, calculateStats } from '../utils/simulation.util';
 
 const getAllGoalWithLogs = async (userId: number) => {
+  const now = new Date();
+
   return await prisma.goal.findMany({
     where: {
       userId,
       status: 'active',
+      // status는 마감이 지나도 'active'로 남으므로 기간도 확인한다
+      // (오늘 할 목표 목록과 같은 기준: 이미 시작했고 마감일이 오늘이거나 그 뒤)
+      startDate: { lte: now },
+      endDate: { gte: toStartOfDay(now) },
     },
     include: {
       goalLogs: {
