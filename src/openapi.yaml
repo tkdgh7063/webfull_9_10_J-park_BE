@@ -2108,7 +2108,7 @@ paths:
         - name: limit
           in: query
           required: false
-          description: '데이터 수 제한 (default: 30)'
+          description: '데이터 수 제한 (default: 30, 최대 100)'
           schema:
             type: integer
             example: 30

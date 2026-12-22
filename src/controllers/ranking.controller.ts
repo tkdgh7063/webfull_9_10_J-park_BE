@@ -11,13 +11,26 @@ import {
 } from '../services/ranking.service';
 import { RankResult } from '../types/ranking.type';
 
+const DEFAULT_LIMIT = 30;
+const MAX_LIMIT = 100;
+
+/** 쿼리 값을 1 이상의 정수로 바꾼다. 그렇게 볼 수 없는 값이면 기본값을 쓴다 */
+const toPositiveInt = (value: unknown, defaultValue: number) => {
+  const number = Number(value);
+
+  return Number.isSafeInteger(number) && number > 0 ? number : defaultValue;
+};
+
 export const getRanks = async (
   req: Request,
   res: Response<ApiResponse<RankResult>>,
 ) => {
   const userId = req.user!.userId;
-  const page = Number(req.query.page as string) || 1;
-  const limit = Number(req.query.limit as string) || 30;
+  const page = toPositiveInt(req.query.page, 1);
+  const limit = Math.min(
+    toPositiveInt(req.query.limit, DEFAULT_LIMIT),
+    MAX_LIMIT,
+  );
 
   try {
     const [myRanking, topThree, rankingList] = await Promise.all([
