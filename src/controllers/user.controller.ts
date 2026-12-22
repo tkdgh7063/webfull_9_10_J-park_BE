@@ -5,7 +5,10 @@ import jwt from 'jsonwebtoken';
 import { AppError } from '../errors/app.error';
 import { ApiResponse } from '../types/response';
 
-import { authCookieOptions } from '../middlewares/auth.middleware';
+import {
+  authCookieOptions,
+  clearAuthCookie,
+} from '../middlewares/auth.middleware';
 import {
   createKakaoUser,
   deleteAnonymousUser,
@@ -229,11 +232,7 @@ export const logout = async (
   }
 
   try {
-    res.clearCookie('token', {
-      ...authCookieOptions,
-      maxAge: 0,
-      expires: new Date(0),
-    });
+    clearAuthCookie(res);
 
     return res.status(StatusCodes.OK).json({
       success: true,
