@@ -179,8 +179,8 @@ export const updateNickname = async (userId: number, newNickname: string) => {
  *
  * 흐름:
  * 1. 기존 이미지 조회 (S3 삭제용)
- * 2. 기존 이미지 삭제
- * 3. DB 업데이트
+ * 2. DB 업데이트
+ * 3. 기존 이미지 삭제 (되돌릴 수 없으므로 DB가 새 이미지를 가리킨 뒤에 한다)
  * 4. 응답 가공
  * 5. 캐시 무효화
  */
@@ -190,11 +190,6 @@ export const updateProfileImageKey = async (
 ) => {
   // 기존 이미지 확인
   const user = await getUserById(userId);
-
-  if (user.profileImageUrl) {
-    // 기존 이미지 S3에서 삭제
-    await deleteFileFromS3(user.profileImageUrl);
-  }
 
   // DB 업데이트
   const updatedProfileImageUrl = await prisma.user.update({
@@ -208,6 +203,16 @@ export const updateProfileImageKey = async (
       profileImageUrl: true,
     },
   });
+
+  if (user.profileImageUrl) {
+    // 기존 이미지 S3에서 삭제
+    // 사진은 이미 바뀌었으므로 실패해도 성공으로 답하고, 남은 파일의 키만 기록한다
+    try {
+      await deleteFileFromS3(user.profileImageUrl);
+    } catch {
+      console.error(`S3에 남은 프로필 이미지: ${user.profileImageUrl}`);
+    }
+  }
 
   const response = {
     profileImageUrl: toCDNUrl(updatedProfileImageUrl.profileImageUrl),
