@@ -17,7 +17,7 @@ describe('Prisma Extension: timerLog.update → users.totalTime', () => {
     userId = user.id;
 
     const category = await prisma.category.create({
-      data: { name: '테스트', userId },
+      data: { name: '테스트', unit: '쪽', userId },
     });
 
     const goal = await prisma.goal.create({
@@ -112,6 +112,50 @@ describe('Prisma Extension: timerLog.update → users.totalTime', () => {
       where: { id: timerLogId },
     });
     expect(saved.durationSec).toBe(0);
+  });
+
+  it('같은 로그의 durationSec을 다시 고치면 차이만 반영한다', async () => {
+    const save = (durationSec: number) =>
+      prisma.timerLog.update({
+        where: { id: timerLogId },
+        data: { durationSec },
+      });
+
+    await save(1800);
+    await save(1800); // 같은 값으로 다시 저장
+    expect(await getTotalTime()).toBe(1800);
+
+    await save(2000);
+    expect(await getTotalTime()).toBe(2000);
+
+    await save(0); // 잘못 잰 기록을 0으로 되돌림
+    expect(await getTotalTime()).toBe(0);
+  });
+
+  it('같은 로그를 동시에 여러 번 종료해도 한 번만 더해진다', async () => {
+    const endTime = new Date('2026-03-10T00:30:00Z');
+
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        prisma.timerLog.update({
+          where: { id: timerLogId },
+          data: { endTime, durationSec: 1800 },
+        }),
+      ),
+    );
+
+    expect(await getTotalTime()).toBe(1800);
+  });
+
+  it('id를 고르지 않은 select로 갱신해도 totalTime이 반영된다', async () => {
+    const updated = await prisma.timerLog.update({
+      where: { id: timerLogId },
+      data: { durationSec: 1800 },
+      select: { durationSec: true },
+    });
+
+    expect(updated).toEqual({ durationSec: 1800 });
+    expect(await getTotalTime()).toBe(1800);
   });
 
   it('대상 로그가 없으면 실패하고 totalTime은 그대로다', async () => {
