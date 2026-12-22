@@ -4,6 +4,7 @@ import { AppError } from '../errors/app.error';
 
 import { KakaoTokenResponse, KakaoUserResponse } from '../types/auth.type';
 import { User, UserProfileResponse } from '../types/user.type';
+import { generateRandomUsername } from '../utils/nickname.util';
 import { getQuotasByUser } from '../utils/quota.util';
 import { deleteFileFromS3, toCDNUrl } from '../utils/s3.util';
 import { formatDateString } from '../utils/time.util';
@@ -316,34 +317,45 @@ export const getKakaoEmail = async (
 
 /**
  * 카카오 유저 생성
+ * - 지금 사용자가 익명이면 그 계정을 카카오 계정으로 승격해 기록을 이어 간다
+ * - 이미 카카오 계정이 있는 회원이면 건드리지 않고 새 사용자를 만든다
+ *
+ * 토큰의 type은 발급할 때의 값이라, 익명인지는 DB의 email로 판단한다
  */
-export const createKakaoUser = async (email: string, anonymousId: number) => {
+export const createKakaoUser = async (email: string, currentUserId: number) => {
   // create an account with KakaoTalk info
-  const user = await prisma.user.update({
-    where: { id: anonymousId },
+  const { count } = await prisma.user.updateMany({
+    where: { id: currentUserId, email: null },
     data: {
       email,
       // nickname: userData.kakao_account.profile['nickname'],
       password: null,
       // socialLogin: true,
     },
-    select: { id: true },
   });
 
-  return user;
+  if (count === 1) {
+    return { id: currentUserId };
+  }
+
+  return prisma.user.create({
+    data: { email, nickname: generateRandomUsername() },
+    select: { id: true },
+  });
 };
 
 /**
  * 익명 유저 삭제
+ * - email이 있는 회원은 지우지 않는다 (로그인한 채로 다른 계정으로 로그인한 경우)
  */
 export const deleteAnonymousUser = async (
-  anonymousId: number,
+  currentUserId: number,
   userId: number,
 ) => {
-  if (anonymousId && anonymousId !== userId) {
+  if (currentUserId && currentUserId !== userId) {
     await prisma.user
-      .delete({
-        where: { id: anonymousId },
+      .deleteMany({
+        where: { id: currentUserId, email: null },
       })
       .catch(() => {
         console.error('Failed to delete anonymous user');
