@@ -168,18 +168,19 @@ export const finishKakaoLogin = async (
       }
 
       // 사용자 확인 및 생성
-      const anonymousId = req.user?.userId;
+      // 지금 사용자는 익명일 수도, 이미 로그인한 회원일 수도 있다
+      const currentUserId = req.user?.userId;
       let user = await getUserByEmail(email);
       if (!user) {
-        if (!anonymousId) {
-          throw new AppError('USER_NOT_FOUND'); // ANONYMOUS ID NOT FOUND
+        if (!currentUserId) {
+          throw new AppError('USER_NOT_FOUND'); // CURRENT USER ID NOT FOUND
         }
 
-        user = await createKakaoUser(email, anonymousId);
+        user = await createKakaoUser(email, currentUserId);
       } else {
         // 익명 사용자의 데이터는? 추가(갱신), 삭제
         // 이미 기존에 로그인했던 사용자라면 익명 사용자 삭제
-        await deleteAnonymousUser(anonymousId as number, user.id);
+        await deleteAnonymousUser(currentUserId as number, user.id);
       }
 
       const token = jwt.sign(
