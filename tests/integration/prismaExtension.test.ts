@@ -17,7 +17,7 @@ describe('Prisma Extension: timerLog.update → users.totalTime', () => {
     userId = user.id;
 
     const category = await prisma.category.create({
-      data: { name: '테스트', userId },
+      data: { name: '테스트', unit: '쪽', userId },
     });
 
     const goal = await prisma.goal.create({
