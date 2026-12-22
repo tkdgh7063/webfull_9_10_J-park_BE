@@ -27,31 +27,35 @@ const prisma = basePrisma.$extends({
        *
        * - durationSec이 없는 갱신은 원래 쿼리만 그대로 실행한다
        * - 로그 갱신과 totalTime 증가는 한 트랜잭션으로 묶어, 한쪽만 반영되지 않게 한다
+       * - 새 값 전체가 아니라 저장돼 있던 값과의 차이만 더한다
+       *   (같은 로그를 동시에 두 번 종료하거나 다시 고쳐도 두 배가 되지 않는다)
        */
       async update({ args, query }) {
         const { durationSec } = args.data;
 
-        // 1. 총 공부 시간에 더할 값이 없으면 원래 요청된 쿼리만 실행
-        if (typeof durationSec !== 'number' || durationSec === 0) {
+        // 1. 공부 시간을 고치지 않으면 원래 요청된 쿼리만 실행
+        if (typeof durationSec !== 'number') {
           return query(args);
         }
 
         // 2. 로그 갱신 → 해당 사용자의 totalTime 증가를 한 트랜잭션으로 처리
         //    (로그 갱신이 실패하면 예외로 롤백되어 totalTime도 늘어나지 않는다)
         return basePrisma.$transaction(async (tx) => {
-          const updated = await tx.timerLog.update(args);
+          // 같은 로그를 동시에 고치는 요청이 차례로 처리되도록 행을 잠그고
+          // 저장돼 있던 시간을 읽는다 (Prisma API에는 FOR UPDATE가 없어 SQL로 쓴다)
+          const [before] = await tx.$queryRaw<
+            { userId: number; durationSec: number }[]
+          >`SELECT "userId", "durationSec" FROM "timer_logs" WHERE "id" = ${args.where.id} FOR UPDATE`;
 
-          const log = await tx.timerLog.findUniqueOrThrow({
-            where: { id: updated.id },
-            select: { userId: true },
-          });
+          // 대상 로그가 없으면 여기서 예외가 난다
+          const updated = await tx.timerLog.update(args);
 
           // 3. User 모델의 totalTime 필드를 DB 수준에서 증가시킴
           await tx.user.update({
-            where: { id: log.userId },
+            where: { id: before.userId },
             data: {
               totalTime: {
-                increment: durationSec,
+                increment: durationSec - before.durationSec,
               },
             },
           });
