@@ -49,11 +49,25 @@ export const getMe = async (
   }
 };
 
+const MAX_NICKNAME_LENGTH = 30;
+
+/** 앞뒤 공백을 뺀 닉네임. 쓸 수 없는 값이면 400으로 답하도록 예외를 던진다 */
+const parseNickname = (value: unknown) => {
+  const nickname = typeof value === 'string' ? value.trim() : '';
+
+  if (nickname.length === 0 || nickname.length > MAX_NICKNAME_LENGTH) {
+    throw new AppError('INVALID_NICKNAME');
+  }
+
+  return nickname;
+};
+
 export const updateProfile = async (req: Request, res: Response) => {
   const { userId } = req.user!;
 
   try {
-    const { name: newNickname } = req.body;
+    // 본문이 없는 요청이면 Express 5에서 req.body는 undefined다
+    const { name: newNickname } = req.body ?? {};
     const imgFile = req.file;
 
     if ((newNickname && imgFile) || (!newNickname && !imgFile)) {
@@ -62,7 +76,10 @@ export const updateProfile = async (req: Request, res: Response) => {
 
     if (newNickname) {
       try {
-        const updatedNickname = await updateNickname(userId, newNickname);
+        const updatedNickname = await updateNickname(
+          userId,
+          parseNickname(newNickname),
+        );
 
         return res.status(StatusCodes.OK).json({
           success: true,

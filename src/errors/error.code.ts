@@ -39,6 +39,11 @@ export const ERROR_CODES = {
     code: 'MISSING_NICKNAME',
     message: '닉네임이 주어지지 않았습니다.',
   },
+  INVALID_NICKNAME: {
+    statusCode: StatusCodes.BAD_REQUEST,
+    code: 'INVALID_NICKNAME',
+    message: '닉네임은 앞뒤 공백을 빼고 1~30자여야 합니다.',
+  },
   MISSING_FILE: {
     statusCode: StatusCodes.BAD_REQUEST,
     code: 'MISSING_FILE',

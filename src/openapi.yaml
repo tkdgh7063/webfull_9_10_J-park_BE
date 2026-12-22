@@ -2411,7 +2411,7 @@ paths:
               properties:
                 name:
                   type: string
-                  description: 변경할 새로운 닉네임
+                  description: 변경할 새로운 닉네임 (앞뒤 공백을 빼고 1~30자)
                   example: '새로운 닉네임'
               required:
                 - name
@@ -2499,6 +2499,13 @@ paths:
                     success: false
                     code: 'BAD_REQUEST'
                     message: '요청 형식이 올바르지 않습니다.'
+
+                InvalidNickname:
+                  summary: 쓸 수 없는 닉네임
+                  value:
+                    success: false
+                    code: 'INVALID_NICKNAME'
+                    message: '닉네임은 앞뒤 공백을 빼고 1~30자여야 합니다.'
 
                 UploadError:
                   summary: 파일 업로드 실패
