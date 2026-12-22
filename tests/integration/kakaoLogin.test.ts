@@ -18,7 +18,7 @@ describe('카카오 로그인', () => {
       data: { nickname: `KAKAO_TEST_${run}`, email },
     });
     const category = await prisma.category.create({
-      data: { name: '테스트', userId: user.id },
+      data: { name: '테스트', unit: '쪽', userId: user.id },
     });
     await prisma.goal.create({
       data: {
